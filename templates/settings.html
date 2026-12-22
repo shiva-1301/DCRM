@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .settings-layout {
+            display: grid;
+            grid-template-columns: 220px minmax(0, 1fr);
+            gap: 28px;
+            align-items: start;
+            max-width: 1040px;
+        }
+
+        .settings-nav {
+            position: sticky;
+            top: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .settings-nav-item {
+            padding: 7px 10px;
+            border-radius: var(--radius);
+            color: var(--text-secondary);
+            font-size: 13.5px;
+            font-weight: 500;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background var(--transition), color var(--transition);
+        }
+
+        .settings-nav-item svg { width: 16px; height: 16px; color: var(--text-muted); }
+        .settings-nav-item:hover { background: var(--bg-subtle); color: var(--text-primary); }
+
+        .settings-nav-item.active {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            box-shadow: inset 0 0 0 1px var(--border);
+        }
+
+        .settings-nav-item.active svg { color: var(--primary); }
+
+        .settings-content .card { scroll-margin-top: 24px; }
+
+        .card-section-head {
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .profile-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .profile-initial {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-lg);
+            background: var(--bg-subtle);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .profile-name { font-size: 16px; font-weight: 600; }
+        .profile-sub { font-size: 13px; color: var(--text-muted); }
+
+        .detail-list {
+            display: grid;
+            grid-template-columns: 160px 1fr;
+            gap: 10px 16px;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-light);
+            font-size: 13px;
+        }
+
+        .detail-list dt { color: var(--text-muted); }
+        .detail-list dd { color: var(--text-primary); }
+
+        .password-form { max-width: 420px; }
+        .flash-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+
+        @media (max-width: 900px) {
+            .settings-layout { grid-template-columns: 1fr; }
+            .settings-nav { position: static; flex-direction: row; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Account Settings</h1>
+                    <p>Profile details and password</p>
+                </div>
+            </div>
+
+            <div class="settings-layout">
+                <nav class="settings-nav" aria-label="Settings sections">
+                    <a href="#profile" class="settings-nav-item active">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        Profile
+                    </a>
+                    <a href="#security" class="settings-nav-item">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        Security
+                    </a>
+                </nav>
+
+                <div class="settings-content">
+                    <section id="profile" class="card">
+                        <div class="card-section-head">
+                            <div class="card-title">Profile</div>
+                            <div class="card-subtitle">Account information managed by your administrator</div>
+                        </div>
+                        <div class="profile-row">
+                            <div class="profile-initial">{{ (user.full_name or user.username)[0]|upper }}</div>
+                            <div>
+                                <div class="profile-name">{{ user.full_name or user.username }}</div>
+                                <div class="profile-sub">@{{ user.username }}</div>
+                            </div>
+                        </div>
+                        <dl class="detail-list">
+                            <dt>Email</dt>
+                            <dd>{{ user.email }}</dd>
+                            <dt>Username</dt>
+                            <dd>{{ user.username }}</dd>
+                            <dt>Role</dt>
+                            <dd><span class="badge badge-neutral no-dot">{{ user.role|title }}</span></dd>
+                        </dl>
+                    </section>
+
+                    <section id="security" class="card">
+                        <div class="card-section-head">
+                            <div class="card-title">Password</div>
+                            <div class="card-subtitle">Use at least 6 characters</div>
+                        </div>
+
+                        {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% if messages %}
+                        <div class="flash-list">
+                            {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category in ['error', 'danger'] else category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        {% endwith %}
+
+                        <form action="{{ url_for('settings_page') }}" method="POST" class="standard-form password-form">
+                            <div class="form-group">
+                                <label for="current_password">Current password</label>
+                                <input type="password" id="current_password" name="current_password" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="new_password">New password</label>
+                                <input type="password" id="new_password" name="new_password"
+                                    placeholder="Minimum 6 characters" required minlength="6">
+                            </div>
+                            <div class="form-group">
+                                <label for="confirm_password">Confirm new password</label>
+                                <input type="password" id="confirm_password" name="confirm_password" required>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-1">Update password</button>
+                        </form>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Highlight the settings section that is in view
+        (function () {
+            const links = document.querySelectorAll('.settings-nav-item');
+            const setActive = (hash) => links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === hash));
+            links.forEach(l => l.addEventListener('click', () => setActive(l.getAttribute('href'))));
+            if (location.hash) setActive(location.hash);
+        })();
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOS Requests - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* Form: selections on the left, description + submit on the right.
+           Stacks to one column once the space beside the sidebar gets narrow. */
+        .sos-form-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+            gap: 28px;
+        }
+
+        @media (max-width: 1200px) {
+            .sos-form-grid { grid-template-columns: 1fr; }
+        }
+
+        .field-label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .field-block + .field-block { margin-top: 20px; }
+
+        /* Radio inputs live inside the option tiles; the tile shows the state */
+        .option-tile input[type="radio"] {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .option-tile { position: relative; margin: 0; }
+
+        .severity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .category-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+        .severity-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-top: 6px;
+            flex-shrink: 0;
+        }
+
+        .severity-dot.low { background: var(--primary); }
+        .severity-dot.medium { background: var(--warning); }
+        .severity-dot.high { background: var(--danger); }
+
+        /* Severity tiles take the severity colour when selected */
+        .severity-option.medium.active { border-color: var(--warning); background: var(--warning-light); box-shadow: inset 0 0 0 1px var(--warning); }
+        .severity-option.high.active { border-color: var(--danger); background: var(--danger-light); box-shadow: inset 0 0 0 1px var(--danger); }
+
+        .category-item { align-items: center; }
+        .category-item .option-title { font-weight: 500; }
+        .category-item.active .option-title { font-weight: 600; }
+
+        .description-col {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .description-col textarea {
+            flex: 1;
+            min-height: 150px;
+        }
+
+        .submit-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .submit-row .form-hint { margin-top: 0; }
+
+        .clock {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .clock svg { width: 14px; height: 14px; }
+
+        .request-desc {
+            max-width: 420px;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+        }
+
+        .request-id {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        /* Align the log table's outer columns with the card padding */
+        .request-log .table th:first-child,
+        .request-log .table td:first-child { padding-left: 22px; }
+        .request-log .table th:last-child,
+        .request-log .table td:last-child { padding-right: 22px; }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>SOS Requests</h1>
+                    <p>Raise an incident for supervisor attention and track its status.</p>
+                </div>
+                <div class="page-actions">
+                    <span class="clock" title="Local time">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span id="system-timer">{{ now.strftime('%H:%M:%S') }}</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- New request -->
+            <section class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">New request</div>
+                        <div class="card-subtitle">Signed in as {{ current_user.full_name or current_user.username }}</div>
+                    </div>
+                </div>
+
+                <form id="sosForm" class="sos-form-grid">
+                    <div>
+                        <div class="field-block">
+                            <span class="field-label">Severity</span>
+                            <div class="option-grid severity-grid">
+                                <label class="option-tile severity-option low active">
+                                    <input type="radio" name="severity" value="low" checked>
+                                    <span class="severity-dot low"></span>
+                                    <span>
+                                        <span class="option-title mini-title">Standard</span>
+                                        <span class="option-desc" style="display:block;">Routine maintenance</span>
+                                    </span>
+                                </label>
+                                <label class="option-tile severity-option medium">
+                                    <input type="radio" name="severity" value="medium">
+                                    <span class="severity-dot medium"></span>
+                                    <span>
+                                        <span class="option-title mini-title">Urgent</span>
+                                        <span class="option-desc" style="display:block;">Operational impact</span>
+                                    </span>
+                                </label>
+                                <label class="option-tile severity-option high">
+                                    <input type="radio" name="severity" value="high">
+                                    <span class="severity-dot high"></span>
+                                    <span>
+                                        <span class="option-title mini-title">Critical</span>
+                                        <span class="option-desc" style="display:block;">Equipment breakdown</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="field-block">
+                            <span class="field-label">Category</span>
+                            <div class="option-grid category-grid">
+                                <label class="option-tile category-item active">
+                                    <input type="radio" name="category" value="Technical Issue" checked>
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                                        <line x1="8" y1="21" x2="16" y2="21"></line>
+                                        <line x1="12" y1="17" x2="12" y2="21"></line>
+                                    </svg>
+                                    <span class="option-title">Software</span>
+                                </label>
+                                <label class="option-tile category-item">
+                                    <input type="radio" name="category" value="Equipment Malfunction">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                                        <rect x="9" y="9" width="6" height="6"></rect>
+                                        <line x1="9" y1="1" x2="9" y2="4"></line>
+                                        <line x1="15" y1="1" x2="15" y2="4"></line>
+                                        <line x1="9" y1="20" x2="9" y2="23"></line>
+                                        <line x1="15" y1="20" x2="15" y2="23"></line>
+                                        <line x1="20" y1="9" x2="23" y2="9"></line>
+                                        <line x1="20" y1="14" x2="23" y2="14"></line>
+                                        <line x1="1" y1="9" x2="4" y2="9"></line>
+                                        <line x1="1" y1="14" x2="4" y2="14"></line>
+                                    </svg>
+                                    <span class="option-title">Hardware</span>
+                                </label>
+                                <label class="option-tile category-item">
+                                    <input type="radio" name="category" value="Data Error">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                                    </svg>
+                                    <span class="option-title">Data loss</span>
+                                </label>
+                                <label class="option-tile category-item">
+                                    <input type="radio" name="category" value="System Error">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                                    </svg>
+                                    <span class="option-title">Power</span>
+                                </label>
+                                <label class="option-tile category-item">
+                                    <input type="radio" name="category" value="Other">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                                    </svg>
+                                    <span class="option-title">Other</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="description-col">
+                        <label class="field-label" for="description">Description</label>
+                        <textarea id="description" required
+                            placeholder="What happened, which equipment or bay is affected, and what you have already checked."></textarea>
+
+                        <div class="submit-row">
+                            <span class="form-hint">Your supervisor is notified on submission.</span>
+                            <button type="submit" class="btn btn-primary" id="submitBtn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                                </svg>
+                                Submit SOS request
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Request log -->
+            <section class="card card-flush request-log">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Request log</div>
+                        <div class="card-subtitle">Your requests, newest first</div>
+                    </div>
+                    <span class="badge badge-neutral no-dot">{{ sos_requests|length }} total</span>
+                </div>
+
+                {% if sos_requests %}
+                <div style="overflow-x: auto; margin-top: 4px;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Severity</th>
+                                <th>Category</th>
+                                <th>Description</th>
+                                <th>Raised</th>
+                                <th>Status</th>
+                                {% if current_user.is_admin() %}<th></th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sos in sos_requests %}
+                            {% set sev = sos.severity or 'low' %}
+                            <tr>
+                                <td><span class="request-id">SOS-{{ loop.revindex }}</span></td>
+                                <td>
+                                    {% if sev == 'high' or sev == 'critical' %}
+                                    <span class="badge critical">Critical</span>
+                                    {% elif sev == 'medium' or sev == 'urgent' %}
+                                    <span class="badge urgent">Urgent</span>
+                                    {% else %}
+                                    <span class="badge standard">Standard</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ sos.category or sos.problem_type or 'General' }}</td>
+                                <td><div class="request-desc" title="{{ sos.description }}">{{ sos.description or '—' }}</div></td>
+                                <td class="cell-muted" style="white-space: nowrap;">{{ sos.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+                                <td>
+                                    {% if sos.status == 'resolved' %}
+                                    <span class="badge resolved">Resolved</span>
+                                    {% else %}
+                                    <span class="badge urgent">Pending</span>
+                                    {% endif %}
+                                </td>
+                                {% if current_user.is_admin() %}
+                                <td class="text-right">
+                                    {% if sos.status != 'resolved' %}
+                                    <button type="button" class="btn btn-secondary btn-small"
+                                        onclick="resolveSos('{{ sos._id }}', this)">Resolve</button>
+                                    {% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M22 12h-6l-2 3h-4l-2-3H2"></path>
+                        <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+                    </svg>
+                    <h3>No requests yet</h3>
+                    <p>Requests you submit will appear here with their status.</p>
+                </div>
+                {% endif %}
+            </section>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const SUBMIT_LABEL = document.getElementById('submitBtn').innerHTML;
+
+        // Selection state for the option tiles
+        document.querySelectorAll('.severity-option').forEach(opt => {
+            opt.addEventListener('click', function () {
+                document.querySelectorAll('.severity-option').forEach(o => o.classList.remove('active'));
+                this.classList.add('active');
+                // Critical requests get the danger-coloured submit button
+                const isCritical = this.classList.contains('high');
+                document.getElementById('submitBtn').classList.toggle('btn-danger', isCritical);
+                document.getElementById('submitBtn').classList.toggle('btn-primary', !isCritical);
+            });
+        });
+
+        document.querySelectorAll('.category-item').forEach(opt => {
+            opt.addEventListener('click', function () {
+                document.querySelectorAll('.category-item').forEach(o => o.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // Form submission
+        document.getElementById('sosForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const submitBtn = document.getElementById('submitBtn');
+            const severity = document.querySelector('input[name="severity"]:checked').value;
+            const category = document.querySelector('input[name="category"]:checked').value;
+            const description = document.getElementById('description').value;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Submitting...';
+
+            try {
+                const response = await fetch('/api/sos/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        problem_type: category,
+                        description: description,
+                        severity: severity,
+                        category: category
+                    })
+                });
+
+                if (response.ok) {
+                    showToast('SOS request submitted. Your supervisor has been notified.', 'success');
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    const data = await response.json().catch(() => ({}));
+                    showToast(data.error || 'Could not submit the request. Please try again.', 'danger');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = SUBMIT_LABEL;
+                }
+            } catch (err) {
+                showToast('Network error: the request was not sent.', 'danger');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = SUBMIT_LABEL;
+            }
+        });
+
+        // Admin: mark a request resolved
+        async function resolveSos(id, btn) {
+            btn.disabled = true;
+            try {
+                const response = await fetch(`/api/sos/resolve/${id}`, { method: 'POST' });
+                if (response.ok) {
+                    showToast('Request marked as resolved.', 'success');
+                    setTimeout(() => location.reload(), 1200);
+                } else {
+                    const data = await response.json().catch(() => ({}));
+                    showToast(data.error || 'Could not resolve the request.', 'danger');
+                    btn.disabled = false;
+                }
+            } catch (err) {
+                showToast('Network error: the request was not updated.', 'danger');
+                btn.disabled = false;
+            }
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast show ${type}`;
+            setTimeout(() => toast.classList.remove('show'), 4000);
+        }
+
+        // Live clock
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('system-timer').textContent = now.toTimeString().split(' ')[0];
+        }, 1000);
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Predictions - {{ employee.full_name }} - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* Page-specific layout only; components come from style.css */
+        .person-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .person-avatar {
+            width: 44px;
+            height: 44px;
+            border-radius: var(--radius);
+            background: var(--bg-subtle);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .person-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .person-meta {
+            font-size: 12.5px;
+            color: var(--text-muted);
+        }
+
+        .table-card {
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .table-card .card-header {
+            padding: 16px 20px 0;
+        }
+
+        .table th.text-right {
+            text-align: right;
+        }
+
+        .table-card .table-wrap {
+            border: none;
+            border-top: 1px solid var(--border);
+            border-radius: 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        {% set total = predictions|length %}
+        {% set healthy_count = predictions|selectattr('prediction', 'equalto', 'healthy')|list|length %}
+        {% set main_count = predictions|selectattr('prediction', 'equalto', 'main')|list|length %}
+        {% set arc_count = predictions|selectattr('prediction', 'equalto', 'arc')|list|length %}
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <div class="eyebrow">Personnel</div>
+                    <h1>{{ employee.full_name or employee.username }}</h1>
+                    <p>Prediction history and diagnostic submissions</p>
+                </div>
+                <div class="page-actions">
+                    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-secondary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                        Back to admin panel
+                    </a>
+                </div>
+            </div>
+
+            <!-- Profile -->
+            <div class="card">
+                <div class="person-card">
+                    <div class="person-avatar">{{ (employee.full_name or employee.username)[0]|upper }}</div>
+                    <div>
+                        <div class="person-name">{{ employee.full_name or employee.username }}</div>
+                        <div class="person-meta">@{{ employee.username }}{% if employee.email %} · {{ employee.email }}{% endif %}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Total submissions</div>
+                        <div class="stat-value">{{ total }}</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon healthy">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Healthy</div>
+                        <div class="stat-value">{{ healthy_count }}</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon main">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Main contact faults</div>
+                        <div class="stat-value">{{ main_count }}</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon arc">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Arcing contact faults</div>
+                        <div class="stat-value">{{ arc_count }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Predictions Table -->
+            <div class="card table-card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Submissions</div>
+                        <div class="card-subtitle">Most recent first</div>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Data file</th>
+                                <th>Diagnosis</th>
+                                <th class="text-right">Confidence</th>
+                                <th class="text-right">Features</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pred in predictions %}
+                            {% set probs = pred.probabilities or {} %}
+                            <tr>
+                                <td class="cell-file">{{ pred.filename }}</td>
+                                <td>
+                                    <span class="badge badge-{{ pred.prediction if pred.prediction in ['healthy', 'main', 'arc'] else 'neutral' }}">
+                                        {% if pred.prediction == 'main' %}Main fault{% elif pred.prediction == 'arc' %}Arc fault{% else %}{{ pred.prediction|title }}{% endif %}
+                                    </span>
+                                </td>
+                                <td class="text-right num">
+                                    {% if pred.prediction in probs %}{{ (probs[pred.prediction] * 100)|round(1) }}%{% elif pred.confidence %}{{ pred.confidence|round(1) }}%{% else %}–{% endif %}
+                                </td>
+                                <td class="text-right num cell-muted">{{ pred.vector_size|default('–') }}</td>
+                                <td class="cell-muted num">{{ pred.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5">
+                                    <div class="empty-state">
+                                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+                                            stroke-linejoin="round">
+                                            <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                                            <polyline points="13 2 13 9 20 9"></polyline>
+                                        </svg>
+                                        <h3>No submissions yet</h3>
+                                        <p>This employee has not uploaded any test files.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

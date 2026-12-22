@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .table th.text-right { text-align: right; }
+
+        .filter-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 22px;
+            border-top: 1px solid var(--border-light);
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-muted);
+        }
+
+        .filter-bar select {
+            width: 180px;
+            flex-shrink: 0;
+        }
+
+        .search-input {
+            position: relative;
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .search-input svg {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            color: var(--text-faint);
+            pointer-events: none;
+        }
+
+        .search-input input {
+            padding-left: 34px;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+
+        .conf-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 160px;
+        }
+
+        .conf-cell .confidence-bar {
+            flex: 1;
+            max-width: 120px;
+        }
+
+        .conf-cell .conf-value {
+            width: 48px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .actions-cell {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .actions-cell .btn + .btn {
+            margin-left: 4px;
+        }
+
+        .result-count {
+            font-size: 12.5px;
+            color: var(--text-muted);
+        }
+
+        #noMatchRow td,
+        #noMatchRow:hover td {
+            background: var(--bg-card);
+        }
+
+        @media (max-width: 900px) {
+            .filter-bar { flex-wrap: wrap; }
+            .filter-bar select { flex: 1; width: auto; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Reports</h1>
+                    <p>All diagnostic results from your account, with downloadable reports</p>
+                </div>
+                <div class="page-actions">
+                    <a href="{{ url_for('analysis_page') }}" class="btn btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        New analysis
+                    </a>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Total reports</div>
+                        <div class="stat-value" id="totalReports">{{ stats.total }}</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon healthy">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Healthy</div>
+                        <div class="stat-value">{{ stats.healthy }}</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon main">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Main contact faults</div>
+                        <div class="stat-value">{{ stats.main }}</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon arc">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Arcing contact faults</div>
+                        <div class="stat-value">{{ stats.arc }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-flush">
+                <div class="card-header" style="padding-bottom: 14px; margin-bottom: 0;">
+                    <div>
+                        <div class="card-title">Test reports</div>
+                        <div class="card-subtitle">One row per analysis, newest first</div>
+                    </div>
+                    <span class="result-count" id="resultCount">Showing {{ reports|length }} of {{ reports|length }}</span>
+                </div>
+
+                <div class="filter-bar">
+                    <div class="search-input">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <label for="filenameFilter" class="sr-only">Search by file name</label>
+                        <input type="text" id="filenameFilter" placeholder="Search by file name" onkeyup="filterReports()">
+                    </div>
+                    <label for="diagnosisFilter" class="sr-only">Diagnosis</label>
+                    <select id="diagnosisFilter" onchange="filterReports()">
+                        <option value="all">All diagnoses</option>
+                        <option value="healthy">Healthy</option>
+                        <option value="main">Main fault</option>
+                        <option value="arc">Arc fault</option>
+                    </select>
+                    <label for="sortOrder" class="sr-only">Sort order</label>
+                    <select id="sortOrder" onchange="filterReports()">
+                        <option value="newest">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                        <option value="confidence">Highest confidence</option>
+                    </select>
+                </div>
+
+                {% if reports %}
+                <div style="overflow-x: auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Diagnosis</th>
+                                <th>Confidence</th>
+                                <th>Date &amp; time</th>
+                                <th class="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportsGrid">
+                            {% for report in reports %}
+                            {% set diag = report.prediction|lower %}
+                            <tr class="report-card" data-filename="{{ report.filename|lower }}"
+                                data-diagnosis="{{ diag }}" data-confidence="{{ report.confidence }}"
+                                data-timestamp="{{ report.timestamp.isoformat() if report.timestamp.isoformat else report.timestamp }}">
+                                <td class="cell-file">{{ report.filename }}</td>
+                                <td>
+                                    {% if diag == 'healthy' %}<span class="badge badge-healthy">Healthy</span>
+                                    {% elif diag == 'main' %}<span class="badge badge-main">Main fault</span>
+                                    {% elif diag == 'arc' %}<span class="badge badge-arc">Arc fault</span>
+                                    {% else %}<span class="badge badge-neutral">{{ report.prediction }}</span>{% endif %}
+                                </td>
+                                <td>
+                                    <div class="conf-cell">
+                                        <div class="confidence-bar">
+                                            <div class="confidence-fill {{ diag }}" style="width: {{ report.confidence }}%;"></div>
+                                        </div>
+                                        <span class="conf-value">{{ "%.1f"|format(report.confidence) }}%</span>
+                                    </div>
+                                </td>
+                                <td class="cell-muted">{{ report.timestamp.strftime('%d %b %Y, %H:%M') }}</td>
+                                <td class="actions-cell">
+                                    <a href="{{ url_for('download_report_pdf', report_id=report.id) }}"
+                                        class="btn btn-ghost btn-small" title="Download report">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        PDF
+                                    </a>
+                                    <a href="{{ url_for('report_details', report_id=report.id) }}"
+                                        class="btn btn-secondary btn-small">Details</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            <tr id="noMatchRow" style="display: none;">
+                                <td colspan="5">
+                                    <div class="empty-state" style="padding: 28px 12px;">
+                                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                            <circle cx="11" cy="11" r="7"></circle>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                        </svg>
+                                        <h3>No matching reports</h3>
+                                        <p>Try a different file name or diagnosis.</p>
+                                        <button type="button" class="btn btn-secondary btn-small mt-2" onclick="clearFilters()">Clear filters</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <h3>No reports yet</h3>
+                    <p>Reports are created automatically for each analysis you run.</p>
+                    <a href="{{ url_for('analysis_page') }}" class="btn btn-primary mt-2">Run an analysis</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function filterReports() {
+            const searchTerm = document.getElementById('filenameFilter').value.toLowerCase();
+            const diagnosisFilter = document.getElementById('diagnosisFilter').value;
+            const sortOrder = document.getElementById('sortOrder').value;
+            const grid = document.getElementById('reportsGrid');
+            if (!grid) return;
+            const rows = Array.from(grid.querySelectorAll('.report-card'));
+            const noMatch = document.getElementById('noMatchRow');
+
+            rows.forEach(row => {
+                const filename = row.dataset.filename.toLowerCase();
+                const diagnosis = row.dataset.diagnosis;
+                const matchesSearch = filename.includes(searchTerm);
+                const matchesDiagnosis = diagnosisFilter === 'all' || diagnosis === diagnosisFilter;
+                row.style.display = (matchesSearch && matchesDiagnosis) ? '' : 'none';
+            });
+
+            const visibleRows = rows.filter(row => row.style.display !== 'none');
+            visibleRows.sort((a, b) => {
+                if (sortOrder === 'newest') {
+                    return new Date(b.dataset.timestamp) - new Date(a.dataset.timestamp);
+                } else if (sortOrder === 'oldest') {
+                    return new Date(a.dataset.timestamp) - new Date(b.dataset.timestamp);
+                } else if (sortOrder === 'confidence') {
+                    return parseFloat(b.dataset.confidence) - parseFloat(a.dataset.confidence);
+                }
+                return 0;
+            });
+
+            visibleRows.forEach(row => grid.insertBefore(row, noMatch));
+            noMatch.style.display = visibleRows.length ? 'none' : '';
+            document.getElementById('resultCount').textContent =
+                'Showing ' + visibleRows.length + ' of ' + rows.length;
+        }
+
+        function clearFilters() {
+            document.getElementById('filenameFilter').value = '';
+            document.getElementById('diagnosisFilter').value = 'all';
+            filterReports();
+        }
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .table th.text-right { text-align: right; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            gap: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+
+        .table-loading td {
+            text-align: center;
+            padding: 36px 14px;
+            color: var(--text-muted);
+        }
+
+        .table-loading .spinner {
+            margin: 0 auto 10px;
+        }
+
+        @media (max-width: 1100px) {
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Dashboard</h1>
+                    <p>Fleet-wide diagnostic summary across all DCRM tests</p>
+                </div>
+                <div class="page-actions">
+                    <a href="{{ url_for('analysis_page') }}" class="btn btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        New analysis
+                    </a>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Total tests</div>
+                        <div class="stat-value" id="totalTests">0</div>
+                        <div class="stat-meta">All users</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon healthy">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Healthy share</div>
+                        <div class="stat-value" id="avgHealth">0%</div>
+                        <div class="stat-meta">Tests classified healthy</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon main">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Main contact faults</div>
+                        <div class="stat-value" id="mainFaults">0</div>
+                        <div class="stat-meta">Require inspection</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon arc">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                        </svg>
+                    </div>
+                    <div class="stat-content">
+                        <div class="stat-label">Arcing contact faults</div>
+                        <div class="stat-value" id="arcFaults">0</div>
+                        <div class="stat-meta">Highest priority</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Healthy vs fault results</div>
+                            <div class="card-subtitle">Daily test outcomes</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Diagnosis distribution</div>
+                            <div class="card-subtitle">Share of each classification</div>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-flush">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Recent activity</div>
+                        <div class="card-subtitle">Latest diagnostic tests</div>
+                    </div>
+                    <a href="{{ url_for('reports_page') }}" class="btn btn-ghost btn-small">View all reports</a>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Diagnosis</th>
+                                <th class="text-right">Confidence</th>
+                                <th>Date &amp; time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentTestsBody">
+                            <tr class="table-loading">
+                                <td colspan="4">
+                                    <div class="spinner"></div>
+                                    Loading analytics
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const DIAGNOSIS_LABELS = { healthy: 'Healthy', main: 'Main fault', arc: 'Arc fault' };
+        const COLORS = { healthy: '#15803D', main: '#B45309', arc: '#B91C1C', grid: '#EDF0F4', tick: '#64748B' };
+
+        Chart.defaults.font.family = "'Inter', -apple-system, 'Segoe UI', sans-serif";
+        Chart.defaults.font.size = 12;
+        Chart.defaults.color = COLORS.tick;
+
+        function escapeHtml(s) {
+            return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function diagnosisBadge(prediction) {
+            const key = String(prediction || '').toLowerCase();
+            const label = DIAGNOSIS_LABELS[key] || key || 'Unknown';
+            const cls = DIAGNOSIS_LABELS[key] ? `badge-${key}` : 'badge-neutral';
+            return `<span class="badge ${cls}">${escapeHtml(label)}</span>`;
+        }
+
+        const legendOptions = {
+            position: 'bottom',
+            labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 16 }
+        };
+
+        fetch('/api/dashboard/analytics')
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('totalTests').textContent = data.total_tests;
+                document.getElementById('avgHealth').textContent = data.avg_health + '%';
+                document.getElementById('mainFaults').textContent = data.fault_distribution.main;
+                document.getElementById('arcFaults').textContent = data.fault_distribution.arc;
+
+                // Trend chart
+                const trendCtx = document.getElementById('trendChart').getContext('2d');
+                const dates = data.health_trend.map(item => new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+                const healthData = data.health_trend.map(item => item.count);
+                const spikesData = data.spikes_trend.map(item => item.count);
+                const isBar = dates.length === 1;
+
+                new Chart(trendCtx, {
+                    type: isBar ? 'bar' : 'line',
+                    data: {
+                        labels: dates,
+                        datasets: [{
+                            label: 'Healthy',
+                            data: healthData,
+                            borderColor: COLORS.healthy,
+                            backgroundColor: isBar ? 'rgba(21, 128, 61, 0.15)' : 'rgba(21, 128, 61, 0.08)',
+                            borderWidth: isBar ? 1 : 2,
+                            tension: 0.25,
+                            pointRadius: 2,
+                            fill: !isBar,
+                            maxBarThickness: 56
+                        }, {
+                            label: 'Fault',
+                            data: spikesData,
+                            borderColor: COLORS.arc,
+                            backgroundColor: isBar ? 'rgba(185, 28, 28, 0.15)' : 'rgba(185, 28, 28, 0.06)',
+                            borderWidth: isBar ? 1 : 2,
+                            tension: 0.25,
+                            pointRadius: 2,
+                            fill: !isBar,
+                            maxBarThickness: 56
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: legendOptions },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                border: { display: false },
+                                grid: { color: COLORS.grid },
+                                ticks: { precision: 0 }
+                            },
+                            x: {
+                                border: { color: COLORS.grid },
+                                grid: { display: false }
+                            }
+                        }
+                    }
+                });
+
+                // Distribution chart
+                const pieCtx = document.getElementById('pieChart').getContext('2d');
+                new Chart(pieCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Healthy', 'Main fault', 'Arc fault'],
+                        datasets: [{
+                            data: [
+                                data.fault_distribution.healthy,
+                                data.fault_distribution.main,
+                                data.fault_distribution.arc
+                            ],
+                            backgroundColor: [COLORS.healthy, COLORS.main, COLORS.arc],
+                            borderColor: '#FFFFFF',
+                            borderWidth: 2,
+                            hoverOffset: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '72%',
+                        plugins: { legend: legendOptions }
+                    }
+                });
+
+                // Recent tests
+                const tbody = document.getElementById('recentTestsBody');
+                if (data.recent_tests.length > 0) {
+                    tbody.innerHTML = data.recent_tests.map(test => `
+                        <tr>
+                            <td class="cell-file">${escapeHtml(test.filename)}</td>
+                            <td>${diagnosisBadge(test.prediction)}</td>
+                            <td class="text-right">${test.confidence.toFixed(1)}%</td>
+                            <td class="cell-muted">${new Date(test.timestamp).toLocaleString(undefined, {
+                                year: 'numeric', month: 'short', day: 'numeric',
+                                hour: '2-digit', minute: '2-digit'
+                            })}</td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr class="table-loading"><td colspan="4">No diagnostic tests recorded yet</td></tr>';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading dashboard:', error);
+                const tbody = document.getElementById('recentTestsBody');
+                tbody.innerHTML = '<tr class="table-loading"><td colspan="4" class="text-danger">Could not load analytics</td></tr>';
+            });
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

@@ -1,8 +1,6 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 .Python
 *.egg-info/
 dist/
@@ -10,10 +8,12 @@ build/
 venv/
 .venv/
 
-# Environment
+# Environment (commit .env.example only)
 .env
+.env.*
+!.env.example
 
-# ML artefacts (manage separately via model registry or cloud storage)
+# ML artefacts: rebuilt on first start from data/ and the saved dataset
 ml/model/*.pkl
 ml/dataset/*.npz
 ml/training_history.json
@@ -22,21 +22,23 @@ dcrm_scaler.pkl
 dcrm_training_dataset.npz
 training_history.json
 
-# Temporary/Log files
-all_url_for.txt
-missed_url_for.txt
-debug_*.py
-debug_*.txt
-retrain_output.txt
-datasets.zip
-report.md
-
-# Uploads (user data — do not commit)
+# Uploads (user data, do not commit)
 uploads/
 
-# IDE
+# Local documents (presentations, guides, reference decks)
+docs/
+
+# Logs and temporary files
+*.log
+*.tmp
+all_url_for.txt
+missed_url_for.txt
+
+# IDE / tooling
 .vscode/
 .idea/
+.agent/
+.claude/
 
 # Node
 graph_plotter/node_modules/
@@ -45,3 +47,4 @@ graph_plotter/dist/
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini

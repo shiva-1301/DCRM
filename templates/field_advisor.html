@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Field Advisor - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .chat-panel {
+            max-width: 920px;
+            height: calc(100vh - 150px);
+            min-height: 460px;
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 0;
+        }
+
+        .chat-panel-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .advisor-mark {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius);
+            background: var(--primary-light);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .advisor-mark svg { width: 16px; height: 16px; }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            background: var(--bg-muted);
+        }
+
+        .message {
+            display: flex;
+            max-width: 78%;
+        }
+
+        .message.user { align-self: flex-end; }
+        .message.bot { align-self: flex-start; }
+
+        .message-bubble {
+            padding: 10px 14px;
+            border-radius: var(--radius-lg);
+            font-size: 13.5px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .message.user .message-bubble {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .message.bot .message-bubble {
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .message.pending .message-bubble { color: var(--text-muted); }
+
+        .context-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 12px 20px 0;
+        }
+
+        .context-bar .selected-text-content {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .context-bar .icon-btn {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: transparent;
+            color: inherit;
+        }
+
+        .chat-input-area {
+            padding: 14px 20px 16px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-card);
+        }
+
+        .chat-input-wrapper {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-lg);
+            padding: 6px 6px 6px 12px;
+            background: var(--bg-card);
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+
+        .chat-input-wrapper:focus-within {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        /* Bare textarea inside the composer (overrides the global field style) */
+        .chat-input-wrapper textarea {
+            flex: 1;
+            border: none;
+            background: transparent;
+            resize: none;
+            padding: 6px 0;
+            min-height: 0;
+            max-height: 150px;
+            box-shadow: none;
+            line-height: 1.5;
+        }
+
+        .chat-input-wrapper textarea:focus { box-shadow: none; }
+
+        .btn-send {
+            width: 32px;
+            height: 32px;
+            border-radius: var(--radius);
+            border: none;
+            background: var(--primary);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .btn-send:hover { background: var(--primary-hover); }
+        .btn-send svg { width: 15px; height: 15px; }
+
+        .composer-hint {
+            font-size: 11.5px;
+            color: var(--text-faint);
+            margin-top: 6px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>Field Advisor</h1>
+                    <p>Technical guidance on DCRM readings, fault types and maintenance steps.</p>
+                </div>
+            </div>
+
+            <section class="card card-flush chat-panel">
+                <div class="chat-panel-header">
+                    <div class="advisor-mark">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="card-title">Advisor</div>
+                        <div class="card-subtitle">Answers are guidance only. Follow site safety procedures.</div>
+                    </div>
+                </div>
+
+                <div id="selectedTextDisplay" class="alert alert-info context-bar" style="display: none;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                    </svg>
+                    <div class="selected-text-content">
+                        <strong>Context:</strong>
+                        <span id="selectedText"></span>
+                    </div>
+                    <button type="button" class="icon-btn" onclick="clearSelection()" aria-label="Clear context">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message bot">
+                        <div class="message-bubble">I can help with DCRM measurement analysis, fault interpretation and troubleshooting.
+
+Tip: select text anywhere on this page to attach it as context to your next question.</div>
+                    </div>
+                </div>
+
+                <div class="chat-input-area">
+                    <div class="chat-input-wrapper">
+                        <textarea id="chatInput" rows="1" placeholder="Ask a technical question"></textarea>
+                        <button type="button" class="btn-send" onclick="sendMessage()" aria-label="Send">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="composer-hint">Enter to send, Shift + Enter for a new line</div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let selectedText = '';
+
+        // Listen for text selection
+        document.addEventListener('mouseup', () => {
+            const selection = window.getSelection().toString().trim();
+            if (selection && selection.length > 0) {
+                selectedText = selection;
+                document.getElementById('selectedText').textContent = selection;
+                document.getElementById('selectedTextDisplay').style.display = 'flex';
+            }
+        });
+
+        function clearSelection() {
+            selectedText = '';
+            document.getElementById('selectedTextDisplay').style.display = 'none';
+        }
+
+        // Messages are plain text; textContent keeps user/selected text from being parsed as HTML
+        function addMessage(text, isUser, extraClass) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'bot'}${extraClass ? ' ' + extraClass : ''}`;
+            const bubble = document.createElement('div');
+            bubble.className = 'message-bubble';
+            bubble.textContent = text;
+            messageDiv.appendChild(bubble);
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            return messageDiv;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const question = input.value.trim();
+
+            if (!question) return;
+
+            addMessage(question, true);
+            input.value = '';
+            input.style.height = 'auto';
+
+            const pending = addMessage('Thinking...', false, 'pending');
+
+            try {
+                const response = await fetch('/api/chatbot/ask', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question, selected_text: selectedText })
+                });
+
+                const data = await response.json();
+                pending.remove();
+                if (response.ok) {
+                    addMessage(data.response, false);
+                    clearSelection();
+                } else {
+                    addMessage('The advisor could not process that question. Please rephrase it.', false);
+                }
+            } catch (error) {
+                pending.remove();
+                addMessage('Connection lost. Check your network and try again.', false);
+            }
+        }
+
+        document.getElementById('chatInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // Auto-expand textarea up to 150px
+        const textarea = document.getElementById('chatInput');
+        textarea.addEventListener('input', function () {
+            this.style.height = 'auto';
+            this.style.height = Math.min(this.scrollHeight, 150) + 'px';
+            this.style.overflowY = this.scrollHeight > 150 ? 'auto' : 'hidden';
+        });
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

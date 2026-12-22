@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Analysis - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+    <style>
+        /* Page-specific layout only; components come from style.css */
+        .upload-card {
+            max-width: 720px;
+        }
+
+        .upload-area .btn {
+            margin-top: 16px;
+        }
+
+        .file-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .result-summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .result-main {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .result-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-subtle);
+            color: var(--text-secondary);
+            flex-shrink: 0;
+        }
+
+        .result-icon svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .result-icon.healthy { background: var(--success-light); color: var(--success); }
+        .result-icon.main { background: var(--warning-light); color: var(--warning); }
+        .result-icon.arc { background: var(--danger-light); color: var(--danger); }
+
+        .result-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .result-file {
+            font-family: var(--font-mono);
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .result-confidence {
+            text-align: right;
+        }
+
+        .result-confidence .stat-value {
+            font-size: 22px;
+        }
+
+        .prob-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 64px;
+            align-items: center;
+            gap: 14px;
+            font-size: 12.5px;
+            color: var(--text-secondary);
+        }
+
+        .prob-row + .prob-row {
+            margin-top: 10px;
+        }
+
+        .prob-row .prob-name {
+            font-weight: 500;
+        }
+
+        .prob-row .prob-value {
+            text-align: right;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chart-card .card-header {
+            margin-bottom: 10px;
+        }
+
+        .chart-body {
+            position: relative;
+            height: 240px;
+        }
+
+        .chart-body.tall {
+            height: 320px;
+        }
+
+        .chart-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
+
+        .charts-grid .card {
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 1200px) {
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+
+        .validation-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .correction-section {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-light);
+        }
+
+        .correction-section h4 {
+            margin-bottom: 4px;
+        }
+
+        .correction-section .label-options {
+            max-width: 660px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        #retrainBtn {
+            margin-top: 14px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>New Analysis</h1>
+                    <p>Upload a DCRM test file to classify contact condition and review the recorded waveforms.</p>
+                </div>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="card upload-card" id="uploadSection">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Test file</div>
+                        <div class="card-subtitle">CSV export from the DCRM test kit (.csv, .txt or .dat)</div>
+                    </div>
+                </div>
+                <div class="upload-area" id="dropZone">
+                    <input type="file" id="fileInput" accept=".csv" style="display: none;">
+                    <div class="upload-icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                    </div>
+                    <span class="upload-text-main">Drag and drop a test file here</span>
+                    <span class="upload-text-sub">or browse your computer</span>
+                    <div>
+                        <button type="button" class="btn btn-secondary"
+                            onclick="document.getElementById('fileInput').click()">Browse files</button>
+                    </div>
+                </div>
+                <div id="fileInfo" style="display: none;">
+                    <div class="file-info" style="margin-top: 0;">
+                        <div class="file-details">
+                            <div class="stat-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="file-name" id="fileName"></div>
+                                <div class="file-size">Ready for analysis</div>
+                            </div>
+                        </div>
+                        <div class="file-actions">
+                            <button type="button" class="btn btn-ghost btn-small" onclick="resetInterface()">Change</button>
+                            <button type="button" class="btn btn-primary" id="analyzeBtn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                                </svg>
+                                Run analysis
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading Overlay -->
+            <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+                <div class="spinner"></div>
+                <p>Analyzing test data…</p>
+            </div>
+
+            <!-- Results Section -->
+            <div id="resultsCard" style="display: none;">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Diagnosis</div>
+                            <div class="card-subtitle">Random Forest classification across healthy, main contact and arcing contact classes</div>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-small" onclick="location.reload()">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            New analysis
+                        </button>
+                    </div>
+
+                    <div class="result-summary">
+                        <div class="result-main">
+                            <div class="result-icon" id="predictionIcon"></div>
+                            <div style="min-width: 0;">
+                                <div class="result-title">Prediction <span id="predictionText" class="badge"></span></div>
+                                <div class="result-file" id="fileNameResult"></div>
+                            </div>
+                        </div>
+                        <div class="result-confidence">
+                            <div class="stat-label">Confidence</div>
+                            <div class="stat-value" id="predictionConfidence">–</div>
+                        </div>
+                    </div>
+
+                    <div class="eyebrow" style="margin-bottom: 10px;">Class probabilities</div>
+                    <div id="probabilitiesContainer"></div>
+                </div>
+
+                <!-- Graphs Section -->
+                <div class="card chart-card">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">Combined view</div>
+                            <div class="card-subtitle">Coil current, DCRM current, resistance and contact travel on a shared time axis</div>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-small reset-zoom-btn"
+                            onclick="resetZoom('combinedChart')">Reset zoom</button>
+                    </div>
+                    <div class="chart-body tall">
+                        <canvas id="combinedChart"></canvas>
+                    </div>
+                    <p class="chart-hint">Scroll to zoom, drag to select a range, Shift + drag to pan.</p>
+                </div>
+
+                <h2 class="section-title">Individual parameters</h2>
+
+                <div class="charts-grid">
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <div class="card-title">Coil current</div>
+                            <button type="button" class="btn btn-secondary btn-small reset-zoom-btn"
+                                onclick="resetZoom('coilChart')">Reset zoom</button>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="coilChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <div class="card-title">Dynamic resistance</div>
+                            <button type="button" class="btn btn-secondary btn-small reset-zoom-btn"
+                                onclick="resetZoom('resistanceChart')">Reset zoom</button>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="resistanceChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <div class="card-title">DCRM current</div>
+                            <button type="button" class="btn btn-secondary btn-small reset-zoom-btn"
+                                onclick="resetZoom('dcrmChart')">Reset zoom</button>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="dcrmChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="card chart-card">
+                        <div class="card-header">
+                            <div class="card-title">Contact travel</div>
+                            <button type="button" class="btn btn-secondary btn-small reset-zoom-btn"
+                                onclick="resetZoom('travelChart')">Reset zoom</button>
+                        </div>
+                        <div class="chart-body">
+                            <canvas id="travelChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Validation Section -->
+                <div class="card mt-3">
+                    <div class="card-header" style="margin-bottom: 0; align-items: center;">
+                        <div>
+                            <div class="card-title">Validate prediction</div>
+                            <div class="card-subtitle">Is this diagnosis correct? Corrections are added to the training set and the model is retrained.</div>
+                        </div>
+                        <div class="validation-actions">
+                            <button type="button" class="btn btn-secondary" onclick="handleIncorrect()">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                                Incorrect
+                            </button>
+                            <button type="button" class="btn btn-success" onclick="handleCorrect()">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                                Correct
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Correction Section (hidden by default) -->
+                    <div class="correction-section" id="correctionSection" style="display: none;">
+                        <h4>Select the correct classification</h4>
+                        <p class="form-hint" style="margin-top: 0;">The file will be relabelled and used to retrain the model.</p>
+                        <div class="label-options">
+                            <div class="label-option" onclick="selectLabel('healthy', event)">
+                                <span class="label-icon healthy"></span>
+                                <span>Healthy</span>
+                            </div>
+                            <div class="label-option" onclick="selectLabel('main', event)">
+                                <span class="label-icon main"></span>
+                                <span>Main contact fault</span>
+                            </div>
+                            <div class="label-option" onclick="selectLabel('arc', event)">
+                                <span class="label-icon arc"></span>
+                                <span>Arcing contact fault</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="retrainBtn" onclick="handleRetrain()" disabled>
+                            Retrain model with corrected label
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        const uploadSection = document.getElementById('uploadSection');
+        const uploadZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const resultsCard = document.getElementById('resultsCard');
+
+        let selectedFile = null;
+        const chartInstances = {};
+
+        // Diagnosis presentation
+        const CLASS_COLORS = { healthy: '#15803D', main: '#B45309', arc: '#B91C1C' };
+        const CLASS_NAMES = { healthy: 'Healthy', main: 'Main contact fault', arc: 'Arcing contact fault' };
+        const CLASS_ICONS = {
+            healthy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+            main: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+            arc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>',
+            unknown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>'
+        };
+
+        // Chart styling
+        const SERIES = {
+            coil: '#2457C5',
+            dcrm: '#0F766E',
+            travel: '#B45309',
+            resistance: '#7C3AED'
+        };
+        Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        Chart.defaults.font.size = 12;
+        Chart.defaults.color = '#64748B';
+        Chart.defaults.borderColor = '#EDF0F4';
+
+        const xAxis = () => ({
+            grid: { display: false },
+            border: { color: '#E2E7EE' },
+            ticks: { maxTicksLimit: 10, maxRotation: 0, autoSkip: true },
+            title: { display: true, text: 'Sample', color: '#94A3B8', font: { size: 11 } }
+        });
+        const yAxis = (extra = {}) => Object.assign({
+            grid: { color: '#EDF0F4' },
+            border: { display: false },
+            ticks: { maxTicksLimit: 6 }
+        }, extra);
+        const tooltipStyle = {
+            backgroundColor: '#0F172A',
+            titleFont: { weight: '600' },
+            padding: 10,
+            cornerRadius: 4,
+            boxPadding: 4
+        };
+        const zoomOptions = {
+            zoom: { wheel: { enabled: true }, drag: { enabled: true, backgroundColor: 'rgba(36, 87, 197, 0.08)', borderColor: 'rgba(36, 87, 197, 0.4)', borderWidth: 1 }, mode: 'x' },
+            pan: { enabled: true, mode: 'x', modifierKey: 'shift' }
+        };
+
+        // Toast
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast show ${type}`;
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => toast.classList.remove('show'), 4000);
+        }
+
+        // Reset zoom function
+        function resetZoom(chartId) {
+            if (chartInstances[chartId]) {
+                chartInstances[chartId].resetZoom();
+            }
+        }
+
+        // File Selection
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            handleFile(e.dataTransfer.files[0]);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFile(e.target.files[0]);
+        });
+
+        function handleFile(file) {
+            if (file && (file.name.endsWith('.csv') || file.name.endsWith('.txt') || file.name.endsWith('.dat'))) {
+                selectedFile = file;
+                fileName.textContent = file.name;
+                fileInfo.style.display = 'block';
+                uploadZone.style.display = 'none';
+            } else if (file) {
+                showToast('Unsupported file type. Upload a .csv, .txt or .dat file.', 'error');
+            }
+        }
+
+        // Analysis Execution
+        analyzeBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            loadingOverlay.style.display = 'flex';
+            resultsCard.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/api/analyze-csv', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    uploadSection.style.display = 'none';
+                    displayResults(data);
+                } else {
+                    showToast('Analysis failed: ' + data.error, 'error');
+                    resetInterface();
+                }
+            } catch (error) {
+                showToast('Connection error: ' + error.message, 'error');
+                resetInterface();
+            } finally {
+                loadingOverlay.style.display = 'none';
+            }
+        });
+
+        function resetInterface() {
+            fileInfo.style.display = 'none';
+            uploadZone.style.display = 'block';
+            uploadSection.style.display = 'block';
+            fileInput.value = '';
+            selectedFile = null;
+        }
+
+        function displayResults(data) {
+            resultsCard.style.display = 'block';
+            currentFilePath = data.filepath;
+
+            // Set Prediction
+            const prediction = data.prediction.toLowerCase();
+
+            const predictionIcon = document.getElementById('predictionIcon');
+            predictionIcon.innerHTML = CLASS_ICONS[prediction] || CLASS_ICONS.unknown;
+            predictionIcon.className = 'result-icon ' + prediction;
+
+            const predictionText = document.getElementById('predictionText');
+            predictionText.textContent = CLASS_NAMES[prediction] || data.prediction;
+            predictionText.className = 'badge badge-' + (CLASS_COLORS[prediction] ? prediction : 'neutral');
+
+            document.getElementById('fileNameResult').textContent = data.filename;
+
+            const predictedProb = data.probabilities ? data.probabilities[data.prediction] ?? data.probabilities[prediction] : null;
+            document.getElementById('predictionConfidence').textContent =
+                typeof predictedProb === 'number' ? (predictedProb * 100).toFixed(1) + '%' : '–';
+
+            // Probabilities (highest first)
+            const probContainer = document.getElementById('probabilitiesContainer');
+            probContainer.innerHTML = Object.entries(data.probabilities)
+                .sort((a, b) => b[1] - a[1])
+                .map(([label, prob]) => `
+                    <div class="prob-row">
+                        <div class="prob-name">${CLASS_NAMES[label] || label}</div>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill ${label}" style="width: ${(prob * 100).toFixed(1)}%;"></div>
+                        </div>
+                        <div class="prob-value">${(prob * 100).toFixed(1)}%</div>
+                    </div>
+                `).join('');
+
+            // Create Graphs
+            const graphData = data.graph_data;
+            const timeLabels = graphData.time;
+
+            createCombinedChart(timeLabels, graphData);
+            createChart('coilChart', 'Coil current (A)', timeLabels, graphData.coil_current, SERIES.coil);
+            createChart('resistanceChart', 'Resistance (µΩ)', timeLabels, graphData.resistance, SERIES.resistance);
+            createChart('dcrmChart', 'DCRM current (A)', timeLabels, graphData.dcrm_current, SERIES.dcrm);
+            createChart('travelChart', 'Contact travel (mm)', timeLabels, graphData.contact_travel, SERIES.travel);
+        }
+
+        function series(label, data, color, yAxisID) {
+            return { label, data, borderColor: color, backgroundColor: color, borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 3, tension: 0.1, fill: false, yAxisID };
+        }
+
+        function createCombinedChart(labels, graphData) {
+            const ctx = document.getElementById('combinedChart').getContext('2d');
+            if (chartInstances['combinedChart']) chartInstances['combinedChart'].destroy();
+
+            chartInstances['combinedChart'] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        series('Coil current (A)', graphData.coil_current, SERIES.coil, 'y'),
+                        series('DCRM current (A)', graphData.dcrm_current, SERIES.dcrm, 'y'),
+                        series('Resistance (µΩ)', graphData.resistance, SERIES.resistance, 'y1'),
+                        series('Contact travel (mm)', graphData.contact_travel, SERIES.travel, 'y2')
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { boxWidth: 12, boxHeight: 2, padding: 14 } },
+                        tooltip: tooltipStyle,
+                        zoom: zoomOptions
+                    },
+                    scales: {
+                        x: xAxis(),
+                        y: yAxis({ position: 'left', title: { display: true, text: 'Current (A)', color: '#94A3B8', font: { size: 11 } } }),
+                        y1: yAxis({ position: 'right', grid: { display: false }, title: { display: true, text: 'Resistance (µΩ)', color: '#94A3B8', font: { size: 11 } } }),
+                        y2: { position: 'right', display: false }
+                    }
+                }
+            });
+        }
+
+        function createChart(canvasId, title, labels, data, color) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+
+            chartInstances[canvasId] = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [series(title, data, color)]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: tooltipStyle,
+                        zoom: zoomOptions
+                    },
+                    scales: {
+                        x: xAxis(),
+                        y: yAxis({ beginAtZero: false, title: { display: true, text: title, color: '#94A3B8', font: { size: 11 } } })
+                    }
+                }
+            });
+        }
+
+        // Validation & Retraining
+        let selectedCorrectLabel = null;
+        let currentFilePath = null;
+
+        function handleCorrect() {
+            document.getElementById('correctionSection').style.display = 'none';
+            showToast('Prediction confirmed. Thank you for the feedback.', 'success');
+        }
+
+        function handleIncorrect() {
+            document.getElementById('correctionSection').style.display = 'block';
+            document.getElementById('correctionSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function selectLabel(label, evt) {
+            selectedCorrectLabel = label;
+            document.querySelectorAll('.label-option').forEach(opt => opt.classList.remove('selected'));
+            (evt || window.event).currentTarget.classList.add('selected');
+            document.getElementById('retrainBtn').disabled = false;
+        }
+
+        async function handleRetrain() {
+            const btn = document.getElementById('retrainBtn');
+            btn.disabled = true;
+            btn.textContent = 'Retraining…';
+
+            try {
+                const response = await fetch('/api/retrain', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filepath: currentFilePath, correct_label: selectedCorrectLabel })
+                });
+
+                if (response.ok) {
+                    showToast('Model updated with the corrected label.', 'success');
+                    document.getElementById('correctionSection').style.display = 'none';
+                } else {
+                    showToast('Retraining failed.', 'error');
+                }
+            } catch (e) {
+                showToast('Error: ' + e.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Retrain model with corrected label';
+            }
+        }
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

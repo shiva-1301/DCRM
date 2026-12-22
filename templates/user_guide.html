@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Guide - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .guide-layout {
+            display: grid;
+            grid-template-columns: 200px minmax(0, 1fr);
+            gap: 32px;
+            align-items: start;
+            max-width: 1040px;
+        }
+
+        .guide-nav {
+            position: sticky;
+            top: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .guide-nav .eyebrow { padding: 0 10px 8px; }
+
+        .guide-nav-item {
+            display: block;
+            padding: 6px 10px;
+            border-left: 2px solid var(--border);
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            transition: color var(--transition), border-color var(--transition);
+        }
+
+        .guide-nav-item:hover { color: var(--text-primary); border-left-color: var(--border-strong); }
+
+        .guide-nav-item.active {
+            color: var(--primary);
+            border-left-color: var(--primary);
+        }
+
+        .guide-content {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding-bottom: 80px;
+        }
+
+        .guide-section {
+            margin-bottom: 0;
+            padding: 22px 24px;
+            scroll-margin-top: 24px;
+        }
+
+        .guide-section h2 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .guide-section h2 svg { width: 17px; height: 17px; color: var(--text-muted); }
+
+        .section-lead {
+            font-size: 13.5px;
+            color: var(--text-muted);
+            margin-bottom: 18px;
+        }
+
+        .guide-steps {
+            border-top: 1px solid var(--border-light);
+            margin-top: 14px;
+        }
+
+        .guide-step {
+            display: grid;
+            grid-template-columns: 28px 1fr;
+            gap: 12px;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .guide-step:last-child { border-bottom: none; padding-bottom: 0; }
+
+        .step-number {
+            width: 22px;
+            height: 22px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-subtle);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 11.5px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 1px;
+        }
+
+        .step-content h4 {
+            font-size: 13.5px;
+            font-weight: 600;
+            margin-bottom: 3px;
+        }
+
+        .step-content p {
+            font-size: 13.5px;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .guide-section .alert { margin-top: 16px; }
+
+        .practice-list {
+            list-style: none;
+            margin-top: 14px;
+            border-top: 1px solid var(--border-light);
+        }
+
+        .practice-list li {
+            display: grid;
+            grid-template-columns: 18px 1fr;
+            gap: 10px;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--border-light);
+            font-size: 13.5px;
+            color: var(--text-secondary);
+        }
+
+        .practice-list li:last-child { border-bottom: none; padding-bottom: 0; }
+        .practice-list svg { width: 15px; height: 15px; color: var(--success); margin-top: 3px; }
+        .practice-list strong { color: var(--text-primary); font-weight: 600; }
+
+        @media (max-width: 900px) {
+            .guide-layout { grid-template-columns: 1fr; }
+            .guide-nav { position: static; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>User Guide</h1>
+                    <p>How to run DCRM analyses, raise SOS requests and work with your team</p>
+                </div>
+            </div>
+
+            <div class="guide-layout">
+                <nav class="guide-nav" aria-label="Guide sections">
+                    <div class="eyebrow">Contents</div>
+                    <a href="#getting-started" class="guide-nav-item active">Getting started</a>
+                    <a href="#analysis" class="guide-nav-item">DCRM analysis</a>
+                    <a href="#graph-plotter" class="guide-nav-item">Graph Plotter</a>
+                    <a href="#sos-requests" class="guide-nav-item">SOS requests</a>
+                    <a href="#field-advisor" class="guide-nav-item">Field Advisor</a>
+                    <a href="#interactions" class="guide-nav-item">Team messaging</a>
+                    <a href="#best-practices" class="guide-nav-item">Best practices</a>
+                </nav>
+
+                <div class="guide-content">
+                    <section id="getting-started" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2L2 7L12 12L22 7L12 2Z"></path>
+                                <path d="M2 17L12 22L22 17"></path>
+                                <path d="M2 12L12 17L22 12"></path>
+                            </svg>
+                            Getting started
+                        </h2>
+                        <p class="section-lead">Sign in and find your way around.</p>
+                        <div class="guide-steps">
+                            <div class="guide-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Sign in</h4>
+                                    <p>Use the account your administrator created for you. Your role (Employee or
+                                        Admin) controls which pages you can open.</p>
+                                </div>
+                            </div>
+                            <div class="guide-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Navigate</h4>
+                                    <p>The sidebar links to analysis, history, reports, SOS requests and messaging.
+                                        Collapse it with the menu button to give charts more room.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="analysis" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                            </svg>
+                            DCRM analysis
+                        </h2>
+                        <p class="section-lead">Classify a breaker test as healthy, main contact fault or arc fault.</p>
+                        <div class="guide-steps">
+                            <div class="guide-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Prepare the data</h4>
+                                    <p>Export the DCRM measurement as a CSV file. Keep the standard channel headers,
+                                        such as coil current (<code>C1</code>), contact travel (<code>T1</code>),
+                                        resistance and DCRM current.</p>
+                                </div>
+                            </div>
+                            <div class="guide-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Run the analysis</h4>
+                                    <p>Open New Analysis, upload the file and select Analyze. The result shows the
+                                        predicted class, the probability of each class and the time-series charts for
+                                        every channel.</p>
+                                </div>
+                            </div>
+                            <div class="guide-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h4>Validate the result</h4>
+                                    <p>Mark the prediction as correct or select the right class. Validated results
+                                        are added to the training set used to retrain the model.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="alert alert-info">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="16" x2="12" y2="12"></line>
+                                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                            </svg>
+                            <span>Low-confidence predictions, where all three classes score close together, should be
+                                confirmed by an engineer before any maintenance decision.</span>
+                        </div>
+                    </section>
+
+                    <section id="graph-plotter" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <line x1="18" y1="20" x2="18" y2="10"></line>
+                                <line x1="12" y1="20" x2="12" y2="4"></line>
+                                <line x1="6" y1="20" x2="6" y2="14"></line>
+                            </svg>
+                            Graph Plotter
+                        </h2>
+                        <p class="section-lead">Inspect and compare raw DCRM waveforms.</p>
+                        <div class="guide-steps">
+                            <div class="guide-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Load files</h4>
+                                    <p>Open Graph Plotter from the sidebar and load one or two CSV files to overlay
+                                        their channels.</p>
+                                </div>
+                            </div>
+                            <div class="guide-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Return to the site</h4>
+                                    <p>The plotter opens full screen. Use its back button to return to the page you
+                                        came from, or the menu button to open the site navigation.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="sos-requests" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                                <line x1="12" y1="9" x2="12" y2="13"></line>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg>
+                            SOS requests
+                        </h2>
+                        <p class="section-lead">Escalate equipment failures or unclear results that need a senior
+                            engineer.</p>
+                        <div class="guide-steps">
+                            <div class="guide-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Raise a request</h4>
+                                    <p>Open SOS Request, choose the severity and category, and describe what you
+                                        observed in the field.</p>
+                                </div>
+                            </div>
+                            <div class="guide-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Track the status</h4>
+                                    <p>Requests stay Pending until an administrator marks them Resolved.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="field-advisor" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                            Field Advisor
+                        </h2>
+                        <p class="section-lead">Ask technical questions about DCRM measurements and faults.</p>
+                        <div class="guide-steps">
+                            <div class="guide-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Add context</h4>
+                                    <p>Select text on another page, such as a fault name or a value, and it is passed
+                                        to the advisor as context for your question.</p>
+                                </div>
+                            </div>
+                            <div class="guide-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h4>Ask</h4>
+                                    <p>Ask about fault meaning, likely causes or recommended checks for a specific
+                                        result.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="interactions" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                            </svg>
+                            Team messaging
+                        </h2>
+                        <p class="section-lead">Discuss results with colleagues.</p>
+                        <div class="guide-steps">
+                            <div class="guide-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h4>Send a message</h4>
+                                    <p>Open Interactions, pick a colleague from the list and send a message.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="best-practices" class="card guide-section">
+                        <h2>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            Best practices
+                        </h2>
+                        <p class="section-lead">Habits that keep results reliable.</p>
+                        <ul class="practice-list">
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                <span><strong>Name files consistently.</strong> Include the breaker ID, phase and test
+                                    date so results are easy to trace in History and Reports.</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                <span><strong>Validate every result.</strong> Feedback is the only way the model
+                                    improves for your equipment.</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                <span><strong>Compare against a healthy reference.</strong> Overlay a known-good test
+                                    in Graph Plotter before concluding a fault.</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                <span><strong>Escalate early.</strong> Raise an SOS request for arc faults or any
+                                    result you are unsure about.</span>
+                            </li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Scroll spy for the contents list
+        document.addEventListener('DOMContentLoaded', () => {
+            const sections = document.querySelectorAll('section.guide-section');
+            const navItems = document.querySelectorAll('.guide-nav-item');
+
+            const update = () => {
+                let current = sections.length ? sections[0].id : '';
+                sections.forEach(section => {
+                    if (window.scrollY >= section.offsetTop - 120) current = section.id;
+                });
+                // At the bottom of the page, highlight the last section
+                if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4 && sections.length) {
+                    current = sections[sections.length - 1].id;
+                }
+                navItems.forEach(item => {
+                    item.classList.toggle('active', item.getAttribute('href').substring(1) === current);
+                });
+            };
+
+            window.addEventListener('scroll', update, { passive: true });
+            update();
+
+            navItems.forEach(item => {
+                item.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    document.querySelector(item.getAttribute('href')).scrollIntoView({ behavior: 'smooth' });
+                });
+            });
+        });
+    </script>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>

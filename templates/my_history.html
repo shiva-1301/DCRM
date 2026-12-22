@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My History - DCRM System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .table th.text-right { text-align: right; }
+
+        .conf-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 150px;
+        }
+
+        .conf-cell .confidence-bar {
+            flex: 1;
+            max-width: 110px;
+        }
+
+        .conf-cell .conf-value {
+            width: 48px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .actions-cell {
+            text-align: right;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-wrapper">
+        {% include "components/sidebar.html" %}
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>My History</h1>
+                    <p>Diagnostic tests run from your account</p>
+                </div>
+                <div class="page-actions">
+                    <a href="{{ url_for('analysis_page') }}" class="btn btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        New analysis
+                    </a>
+                </div>
+            </div>
+
+            <div class="card card-flush">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Test records</div>
+                        <div class="card-subtitle">{{ predictions|length }} most recent results, newest first</div>
+                    </div>
+                </div>
+
+                {% if predictions %}
+                <div style="overflow-x: auto;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>File</th>
+                                <th>Diagnosis</th>
+                                <th>Confidence</th>
+                                <th class="text-right">Features</th>
+                                <th>Date &amp; time</th>
+                                <th class="text-right">Report</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for pred in predictions %}
+                            {% set probs = pred.probabilities or {} %}
+                            {% set confidence = ((probs.get(pred.prediction, 0) or 0) * 100)|round(1) %}
+                            {% set diag = pred.prediction|lower %}
+                            <tr>
+                                <td class="cell-file">{{ pred.filename }}</td>
+                                <td>
+                                    {% if diag == 'healthy' %}<span class="badge badge-healthy">Healthy</span>
+                                    {% elif diag == 'main' %}<span class="badge badge-main">Main fault</span>
+                                    {% elif diag == 'arc' %}<span class="badge badge-arc">Arc fault</span>
+                                    {% else %}<span class="badge badge-neutral">{{ pred.prediction }}</span>{% endif %}
+                                </td>
+                                <td>
+                                    <div class="conf-cell">
+                                        <div class="confidence-bar">
+                                            <div class="confidence-fill {{ diag }}" style="width: {{ confidence }}%;"></div>
+                                        </div>
+                                        <span class="conf-value">{{ confidence }}%</span>
+                                    </div>
+                                </td>
+                                <td class="text-right">{{ pred.vector_size|default('—') }}</td>
+                                <td class="cell-muted">{{ pred.timestamp.strftime('%d %b %Y, %H:%M') }}</td>
+                                <td class="actions-cell">
+                                    <a href="{{ url_for('download_report_pdf', report_id=pred['_id']|string) }}"
+                                        class="btn btn-secondary btn-small" title="Download report">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        Download
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-state">
+                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                    </svg>
+                    <h3>No tests yet</h3>
+                    <p>Results appear here after you run an analysis.</p>
+                    <a href="{{ url_for('analysis_page') }}" class="btn btn-primary mt-2">Run first analysis</a>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+    <script src="{{ url_for('static', filename='js/sidebar-toggle.js') }}"></script>
+</body>
+
+</html>
