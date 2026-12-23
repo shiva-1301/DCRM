@@ -41,7 +41,7 @@ from database import (
 from backend.routes.sos_routes import sos_bp
 
 # Import ML utilities
-from ml.utils.features import extract_features
+from ml.utils.features import extract_features, read_dcrm_csv
 
 # Load environment variables
 load_dotenv()
@@ -162,15 +162,9 @@ def load_signature(path):
     Loads a DCRM signature CSV and extracts statistical features.
     """
     try:
-        # Read CSV with header on line 2
-        df = pd.read_csv(path, engine="python", on_bad_lines="skip", header=1)
-        
-        # Remove empty spacer columns
-        df = df.dropna(axis=1, how='all')
-        
-        # Clean column names
-        df.columns = df.columns.str.strip().str.replace("\t", " ", regex=False)
-        
+        # Find the data header wherever it is (metadata block length varies by export)
+        df = read_dcrm_csv(path)
+
         # Use centralized feature extraction
         return extract_features(df), None
     except Exception as e:
@@ -1038,10 +1032,11 @@ def analyze_csv_detailed():
             return jsonify({'error': f'Error normalizing file: {norm_error}'}), 400
         
         # Read CSV for detailed analysis
-        df = pd.read_csv(filepath, engine="python", on_bad_lines="skip", header=1)
-        df = df.dropna(axis=1, how='all')
-        df.columns = df.columns.str.strip().str.replace("\t", " ", regex=False)
-        
+        try:
+            df = read_dcrm_csv(filepath)
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+
         # Extract time-series data using metadata-selected valid channel (fallback: strongest signal)
         time_index = list(range(len(df)))
         

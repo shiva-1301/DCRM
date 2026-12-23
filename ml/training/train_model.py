@@ -19,7 +19,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import cross_val_score
 
 # Import ML utilities
-from ml.utils.features import extract_features
+from ml.utils.features import extract_features, read_dcrm_csv
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "data")
 MODEL_DIR = os.path.join(os.path.dirname(__file__), "..", "model")
@@ -30,17 +30,10 @@ os.makedirs(os.path.dirname(DATASET_PATH), exist_ok=True)
 
 
 def load_signature(path):
-    import pandas as pd
     try:
-        # Read CSV with header on line 2
-        df = pd.read_csv(path, engine="python", on_bad_lines="skip", header=1)
-        
-        # Remove empty spacer columns
-        df = df.dropna(axis=1, how='all')
-        
-        # Clean column names
-        df.columns = df.columns.str.strip().str.replace("\t", " ", regex=False)
-        
+        # Find the data header wherever it is (metadata block length varies by export)
+        df = read_dcrm_csv(path)
+
         # Use centralized feature extraction
         return extract_features(df), None
     except Exception as e:

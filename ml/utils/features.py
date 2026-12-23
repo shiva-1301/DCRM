@@ -1,6 +1,44 @@
 import numpy as np
 import pandas as pd
 
+# How far down the file to look for the data header (full exports have ~45 metadata lines)
+HEADER_SEARCH_LINES = 200
+
+
+def find_header_row(path):
+    """Return the 0-based line number of the data header row, or None.
+
+    DCRM exports put a varying amount of metadata (substation, settings,
+    velocities, ...) above the data. The data header is the first line that
+    names both the coil current and the contact travel columns.
+    """
+    with open(path, "r", encoding="utf-8", errors="ignore") as f:
+        for i, line in enumerate(f):
+            if i >= HEADER_SEARCH_LINES:
+                break
+            low = line.lower()
+            if "coil current" in low and "travel" in low:
+                return i
+    return None
+
+
+def read_dcrm_csv(path):
+    """Read the data table of a DCRM export, whatever metadata sits above it.
+
+    Returns a DataFrame with numeric columns, empty spacer columns dropped and
+    column names stripped. Raises ValueError if no data header is found.
+    """
+    header_row = find_header_row(path)
+    if header_row is None:
+        raise ValueError("Could not find the DCRM data header (Coil Current / Contact Travel columns) in this file")
+    df = pd.read_csv(path, engine="python", on_bad_lines="skip", skiprows=header_row, header=0)
+    df.columns = [str(c).strip().replace("\t", " ") for c in df.columns]
+    df = df.loc[:, [c and not c.startswith("Unnamed") for c in df.columns]]
+    df = df.apply(pd.to_numeric, errors="coerce")
+    df = df.dropna(axis=1, how="all")
+    return df
+
+
 def extract_features(df):
     """
     Extracts statistical features from a DCRM dataframe.
