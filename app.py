@@ -41,7 +41,7 @@ from database import (
 from backend.routes.sos_routes import sos_bp
 
 # Import ML utilities
-from ml.utils.features import extract_features, read_dcrm_csv
+from ml.utils.features import read_dcrm_csv, read_channel_map, select_channels, signature_from_file
 
 # Load environment variables
 load_dotenv()
@@ -155,132 +155,18 @@ def load_dataset():
         return [], []
 
 # ---------------------------------------------
-# Signature loading (Channel-1 Only)
+# Signature loading
 # ---------------------------------------------
 def load_signature(path):
     """
-    Loads a DCRM signature CSV and extracts statistical features.
+    Loads a DCRM signature CSV and extracts statistical features from the
+    channels the test was recorded on (channel 1 when it holds a signal).
     """
     try:
-        # Find the data header wherever it is (metadata block length varies by export)
-        df = read_dcrm_csv(path)
-
-        # Use centralized feature extraction
-        return extract_features(df), None
+        vector, _channels = signature_from_file(path)
+        return vector, None
     except Exception as e:
         return None, str(e)
-
-
-# ---------------------------------------------
-# CSV normalization utilities
-# ---------------------------------------------
-def convert_407b_to_arc_format(filepath):
-    """
-    Normalize uploads that arrive in the 407_B-style format to match the arc_2
-    layout expected by the model:
-    - Detects metadata rows with Close/Open velocity and TR/BBreak markers
-    - Removes the first four metadata lines
-    - Inserts a blank spacer row so the header sits on line 2 (matching arc_* files)
-    """
-    try:
-        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
-            lines = f.readlines()
-
-        if len(lines) < 5:
-            return False, "File too short to normalize"
-
-        header_probe = " ".join(lines[:3]).lower()
-        if "close -velocity" not in header_probe and "open -velocity" not in header_probe:
-            # Already in arc_* style (or another format); nothing to do
-            return False, None
-
-        # Drop the first four metadata lines; keep the rest
-        data_section = lines[4:]
-        if not data_section:
-            return False, "No data rows after metadata"
-
-        # Ensure we have a header row to size the spacer
-        header_cells = data_section[0].rstrip("\n").split(",")
-        spacer_row = ",".join([""] * len(header_cells)) + "\n"
-
-        normalized = [spacer_row] + data_section
-        with open(filepath, "w", encoding="utf-8", newline="") as f:
-            f.writelines(normalized)
-
-        return True, None
-    except Exception as exc:
-        return False, str(exc)
-
-
-def infer_preferred_travel_channel(filepath, max_lines=8):
-    """Infer preferred travel channel from metadata markers like TR4."""
-    try:
-        lines = []
-        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
-            for _ in range(max_lines):
-                line = f.readline()
-                if not line:
-                    break
-                lines.append(line)
-    except OSError:
-        return None
-
-    tr_tokens = []
-    for line in lines:
-        tr_tokens.extend(re.findall(r"\bTR\s*([1-6])\b", line, flags=re.IGNORECASE))
-
-    if not tr_tokens:
-        return None
-
-    return int(Counter(tr_tokens).most_common(1)[0][0])
-
-
-def _column_score(series):
-    clean = pd.to_numeric(series, errors="coerce").fillna(0)
-    non_zero = int((clean.abs() > 1e-9).sum())
-    variance = float(clean.var()) if len(clean) > 1 else 0.0
-    return non_zero, variance
-
-
-def select_metric_column(df, metric, preferred_channel=None):
-    """Pick best column for a metric, preferring metadata channel when present."""
-    candidates = {}
-
-    for col in df.columns:
-        low = col.lower()
-        channel = None
-
-        if metric == "coil":
-            match = re.search(r"\bc\s*([1-6])\b", low)
-            if "coil" in low and match:
-                channel = int(match.group(1))
-        elif metric == "travel":
-            match = re.search(r"\bt\s*([1-6])\b", low)
-            if "travel" in low and match:
-                channel = int(match.group(1))
-        elif metric == "resistance":
-            match = re.search(r"\bch\s*([1-6])\b", low)
-            if ("res" in low or "resistance" in low) and match:
-                channel = int(match.group(1))
-        elif metric == "dcrm_current":
-            match = re.search(r"\bch\s*([1-6])\b", low)
-            if "current" in low and match:
-                channel = int(match.group(1))
-
-        if channel is not None:
-            candidates[channel] = col
-
-    if not candidates:
-        return None
-
-    if preferred_channel is not None and preferred_channel in candidates:
-        preferred_col = candidates[preferred_channel]
-        preferred_non_zero, _ = _column_score(df[preferred_col])
-        if preferred_non_zero > 0:
-            return preferred_col
-
-    ranked = sorted(candidates.items(), key=lambda item: _column_score(df[item[1]]), reverse=True)
-    return ranked[0][1] if ranked else None
 
 
 def align_vector_length(vector, target_len):
@@ -596,13 +482,6 @@ def predict():
     try:
         # Save uploaded file
         filepath, display_name = save_upload(file)
-
-        preferred_channel = infer_preferred_travel_channel(filepath)
-
-        # Normalize 407_B-style uploads to arc_* layout before parsing
-        converted, norm_error = convert_407b_to_arc_format(filepath)
-        if norm_error:
-            return jsonify({'error': f'Error normalizing file: {norm_error}'}), 400
 
         # Load signature
         vector, error = load_signature(filepath)
@@ -1024,20 +903,13 @@ def analyze_csv_detailed():
         # Save uploaded file
         filepath, display_name = save_upload(file)
 
-        preferred_channel = infer_preferred_travel_channel(filepath)
-
-        # Normalize 407_B-style uploads to arc_* layout before parsing
-        converted, norm_error = convert_407b_to_arc_format(filepath)
-        if norm_error:
-            return jsonify({'error': f'Error normalizing file: {norm_error}'}), 400
-        
         # Read CSV for detailed analysis
         try:
             df = read_dcrm_csv(filepath)
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
 
-        # Extract time-series data using metadata-selected valid channel (fallback: strongest signal)
+        # Chart the same channels the model reads (see ml/utils/features.select_channels)
         time_index = list(range(len(df)))
         
         # Initialize data structures
@@ -1046,10 +918,11 @@ def analyze_csv_detailed():
         dcrm_current_data = []
         contact_travel_data = []
         
-        coil_col = select_metric_column(df, "coil", preferred_channel)
-        travel_col = select_metric_column(df, "travel", preferred_channel)
-        resistance_col = select_metric_column(df, "resistance", preferred_channel)
-        dcrm_current_col = select_metric_column(df, "dcrm_current", preferred_channel)
+        channels = select_channels(df, read_channel_map(filepath))
+        coil_col = channels["coil"]
+        travel_col = channels["travel"]
+        resistance_col = channels["res"]
+        dcrm_current_col = channels["current"]
 
         if coil_col:
             coil_current_data = df[coil_col].fillna(0).tolist()
@@ -1162,7 +1035,7 @@ def chatbot_ask():
     elif any(word in question_lower for word in ['upload', 'file', 'csv', 'how to upload']):
         response = f"To upload a file: 1) Click 'Browse Files' or drag and drop your CSV file, 2) Click 'Predict' to analyze, 3) Review the results and validate the prediction.{context} Make sure your CSV file contains Channel-1 data columns."
     elif 'format' in question_lower or 'structure' in question_lower:
-        response = f"Your CSV file should have Channel-1 columns including: Coil Current C1, Contact Travel T1, DCRM Res CH1, and DCRM Current CH1.{context} The header should be on line 2 of the CSV file."
+        response = f"Upload the CSV export from your DCRM test kit. It needs Coil Current, Contact Travel, DCRM Res and DCRM Current columns; any metadata rows above the data are fine. Channel 1 is used when it was recorded, otherwise the channels marked in the file's metadata.{context}"
     
     # Prediction and results questions
     elif any(word in question_lower for word in ['prediction', 'result', 'classify', 'what does it mean']):
